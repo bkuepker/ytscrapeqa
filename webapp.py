@@ -24,6 +24,7 @@ FILES = {
     "codes": ("codes.csv", ["code", "description"]),
     "comments": ("comments.csv", ytscrapeqa.COMMENT_FIELDS),
     "results": ("coded_comments.csv", ytscrapeqa.COMMENT_FIELDS),
+    "prompt": ("system_prompt.txt", None),
 }
 ALLOWED_HOSTS = {"localhost", "127.0.0.1", "::1"} | {
     h.strip() for h in os.environ.get("ALLOWED_HOSTS", "").split(",") if h.strip()
@@ -191,6 +192,7 @@ def create_app(data_dir=None):
                     file_path("comments"), file_path("codes"), file_path("results"),
                     settings["model"], settings["base_url"],
                     api_key=settings.get("api_key") or None, progress=progress,
+                    prompt_path=directory / "system_prompt.txt",
                 )
         except Cancelled as exc:
             with lock:
