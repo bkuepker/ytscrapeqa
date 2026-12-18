@@ -212,9 +212,16 @@ def classify(client, model, comment, codes, system_prompt=DEFAULT_SYSTEM_PROMPT)
         response_format={"type": "json_object"},
         temperature=0,
     )
-    if not response.choices or response.choices[0].finish_reason != "stop":
-        raise ValueError("Model response was incomplete or contained no choices")
-    content = response.choices[0].message.content
+
+    # --- always log the raw response, before any validation ---
+    finish = response.choices[0].finish_reason if response.choices else None
+    content = response.choices[0].message.content if response.choices else None
+    print(f"RAW RESPONSE (finish_reason={finish!r}): {content!r}",
+          file=sys.stderr, flush=True)
+
+    if not response.choices or finish != "stop":
+        raise ValueError(f"Model response was incomplete or contained no choices "
+                         f"(finish_reason={finish!r})")
     if not content:
         raise ValueError("Model returned an empty response")
     try:
@@ -222,6 +229,10 @@ def classify(client, model, comment, codes, system_prompt=DEFAULT_SYSTEM_PROMPT)
     except json.JSONDecodeError as exc:
         raise ValueError("Model response was not valid JSON") from exc
     if not isinstance(result, dict) or set(result) != set(codes):
+        got = set(result) if isinstance(result, dict) else set()
+        want = set(codes)
+        print(f"MISSING KEYS: {sorted(want - got)}", file=sys.stderr, flush=True)
+        print(f"EXTRA KEYS: {sorted(got - want)}", file=sys.stderr, flush=True)
         raise ValueError("Model response did not contain exactly the requested codes")
     if any(type(value) is not bool for value in result.values()):
         raise ValueError("Model response contained a non-boolean code value")
@@ -251,7 +262,6 @@ def analyze(comments_path, codes_path, output_path, model, base_url, api_key=Non
                 try:
                     result = classify(client, model, row["comment_text"], codes, system_prompt)
                 except ValueError as exc:
-                    print("RAW RESPONSE:", repr(response_text), flush=True)
                     raise ValueError(f"{comments_path}:{line_number}: {exc}") from exc
                 writer.writerow({
                     **row,
