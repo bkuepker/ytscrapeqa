@@ -251,6 +251,7 @@ def analyze(comments_path, codes_path, output_path, model, base_url, api_key=Non
                 try:
                     result = classify(client, model, row["comment_text"], codes, system_prompt)
                 except ValueError as exc:
+                    print("RAW RESPONSE:", repr(response_text), flush=True)
                     raise ValueError(f"{comments_path}:{line_number}: {exc}") from exc
                 writer.writerow({
                     **row,
